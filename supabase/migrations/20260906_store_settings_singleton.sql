@@ -8,11 +8,16 @@ ADD COLUMN IF NOT EXISTS singleton_id INT DEFAULT 1;
 -- 2. Update existing rows (if any) to have singleton_id = 1
 UPDATE public.store_settings SET singleton_id = 1;
 
--- 3. In case there are multiple rows (due to legacy bugs), keep only the first one
-DELETE FROM public.store_settings
-WHERE id NOT IN (
-    SELECT id FROM public.store_settings ORDER BY created_at ASC LIMIT 1
-);
+-- 3. Do not delete existing settings rows. Stop so they can be reviewed and
+-- reconciled explicitly if the singleton constraint cannot be applied.
+DO $$
+BEGIN
+    IF (SELECT COUNT(*) FROM public.store_settings WHERE singleton_id = 1) > 1 THEN
+        RAISE EXCEPTION
+            'Multiple store_settings rows exist; reconcile them before applying the singleton constraint.';
+    END IF;
+END;
+$$;
 
 -- 4. Add the unique constraint so no other rows can be inserted with singleton_id = 1
 -- Since singleton_id defaults to 1, any new insert attempt will violate this constraint.

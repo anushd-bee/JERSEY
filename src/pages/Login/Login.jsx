@@ -21,6 +21,18 @@ const signupSchema = z.object({
     path: ['confirmPassword'],
 });
 
+function getAuthErrorMessage(error, fallback) {
+    if (typeof error === 'string' && error.trim()) return error;
+    if (!error || typeof error !== 'object') return fallback;
+
+    for (const field of ['message', 'error_description', 'details', 'hint']) {
+        const message = error[field];
+        if (typeof message === 'string' && message.trim()) return message;
+    }
+
+    return fallback;
+}
+
 export default function Login() {
     const [isLogin, setIsLogin] = useState(true);
     const [error, setError] = useState('');
@@ -53,7 +65,7 @@ export default function Login() {
             if (err) throw err;
             navigate(safeRedirect, { replace: true });
         } catch (err) {
-            setError(err.message || 'Login failed');
+            setError(getAuthErrorMessage(err, 'Login failed'));
         } finally {
             setSubmitting(false);
         }
@@ -64,13 +76,16 @@ export default function Login() {
         setSuccess('');
         setSubmitting(true);
         try {
-            const { error: err } = await signUp(data.email, data.password, {
+            const { error: authError } = await signUp(data.email, data.password, {
                 full_name: data.fullName,
             });
-            if (err) throw err;
+            if (authError) {
+                setError(getAuthErrorMessage(authError, 'Signup failed'));
+                return;
+            }
             setSuccess('Account created! Check your email for verification.');
         } catch (err) {
-            setError(err.message || 'Signup failed');
+            setError(getAuthErrorMessage(err, 'Signup failed'));
         } finally {
             setSubmitting(false);
         }
